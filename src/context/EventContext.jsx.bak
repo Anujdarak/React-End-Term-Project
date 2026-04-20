@@ -1,0 +1,73 @@
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useMemo,
+} from "react";
+
+import {
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+} from "firebase/firestore";
+
+import { db } from "../services/firebase";
+
+// Create Context
+const EventContext = createContext();
+
+// Custom Hook
+export const useEvents = () => useContext(EventContext);
+
+// Provider
+export function EventProvider({ children }) {
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Real-time listener
+  useEffect(() => {
+    const q = query(
+      collection(db, "events"),
+      orderBy("createdAt", "desc")
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const allEvents = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+        setEvents(allEvents);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Error fetching events:", error);
+        setLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  }, []);
+
+  // Categories
+  const categories = useMemo(() => {
+    const list = events.map((event) => event.category);
+    return ["All", ...new Set(list)];
+  }, [events]);
+
+  const value = {
+    events,
+    loading,
+    categories,
+  };
+
+  return (
+    <EventContext.Provider value={value}>
+      {children}
+    </EventContext.Provider>
+  );
+}
